@@ -1,0 +1,58 @@
+
+name: Build Medicine Manager APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' -print -quit)
+          test -n "$ZIP"
+          unzip -q "$ZIP" -d source
+          test -f source/MedicineManagerAndroid/app/build.gradle.kts
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android
+        uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        working-directory: source/MedicineManagerAndroid
+        run: |
+          npm pack xlsx@0.18.5
+          mkdir -p app/src/main/assets/sheetjs
+          tar -xzf xlsx-0.18.5.tgz
+          cp package/dist/xlsx.full.min.js app/src/main/assets/sheetjs/
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedicineManager-APK
+          path: source/MedicineManagerAndroid/app/build/outputs/apk/debug/app-debug.apk
